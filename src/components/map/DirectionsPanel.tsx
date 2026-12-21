@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, Navigation } from 'lucide-react';
 import type { DirectionsRequest, DirectionsSummary } from './directions';
+import DirectionsResult from './DirectionsResult';
 
 interface DirectionsPanelProps {
   destination: { name: string; address: string };
@@ -94,21 +95,7 @@ export default function DirectionsPanel({ destination, loading, error, result, o
             </a>
           </div>
         )}
-        {result && (
-          <div className="space-y-3">
-            <p className="text-sm font-semibold text-blue-700">{[result.duration, result.distance].filter(Boolean).join(' · ')}</p>
-            {result.warnings.map(warning => <p key={warning} className="text-xs text-amber-700">{warning}</p>)}
-            <ol className="space-y-3">
-              {result.steps.map((step, index) => (
-                <li key={index} className="flex gap-2 text-sm text-zinc-700">
-                  <span className="font-semibold text-blue-600">{index + 1}.</span>
-                  <span>{step.instructions}{step.distance && <span className="block text-xs text-zinc-400">{step.distance}</span>}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-xs text-zinc-400">Route preview only; not live navigation. Map data © Google.</p>
-          </div>
-        )}
+        {result && <DirectionsResult result={result} />}
       </div>
     </div>
   );

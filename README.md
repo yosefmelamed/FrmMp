@@ -5,7 +5,7 @@ A full-featured community hub for NYC's Jewish community, built with Next.js 14,
 ## Features
 
 - **Interactive Map** — Google Maps integration with custom markers, tooltips/info windows, and category filtering
-- **Driving directions** — route preview and written steps on the map, starting from an address or the user's location
+- **Driving directions** — route previews and written steps for individual places, ordered itineraries and quick routes
 - **Itinerary Planner** — drag-and-drop stop management with drive-time calculations
 - **Drive Time Calculator** — select any two locations and get estimated drive time + distance
 - **Synagogues Directory** — filterable by denomination with detailed info
@@ -84,7 +84,8 @@ Cloud project and allow it in the key's API restrictions. A billing account is
 required and usage may incur charges. Location access requires a secure context
 (HTTPS or localhost) and the user's permission. The selected origin and destination
 are sent to Google. Directions are a preview, not live navigation; verify addresses
-before traveling, especially for unverified Chabad listings.
+before traveling, especially for unverified Chabad listings. Itinerary routes start
+at the first stop and follow the listed order, with up to 27 stops per route.
 
 ## Denver neighborhood boundaries
 

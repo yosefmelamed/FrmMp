@@ -207,15 +207,19 @@ export default function MapComponent({
           return;
         }
         const summary = summarizeRoute(route);
-        if (!summary.steps.length) {
+        if (summary.legs.length !== (directionsRequest.intermediates?.length ?? 0) + 1 ||
+            summary.legs.some(leg => !leg.steps.length)) {
           onDirectionsResult(null, 'Google did not return written directions for this route. Try again.');
           return;
         }
         overlays.push(...route.createPolylines());
-        overlays.push(
-          new gm.Marker({ position: route.path[0], label: 'A', title: 'Route start' }),
-          new gm.Marker({ position: route.path[route.path.length - 1], label: 'B', title: 'Route destination' })
-        );
+        overlays.push(new gm.Marker({ position: route.path[0], label: 'A', title: 'Route start' }));
+        route.legs?.slice(0, -1).forEach((leg, index) => {
+          if (leg.endLocation) {
+            overlays.push(new gm.Marker({ position: leg.endLocation, label: String(index + 2), title: `Stop ${index + 2}` }));
+          }
+        });
+        overlays.push(new gm.Marker({ position: route.path[route.path.length - 1], label: 'B', title: 'Route destination' }));
         overlays.forEach(overlay => overlay.setMap(mapInstance.current));
         const bounds = new gm.LatLngBounds();
         route.path.forEach(point => bounds.extend(point));

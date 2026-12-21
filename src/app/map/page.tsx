@@ -12,7 +12,7 @@ import AmenityCard from '@/components/ui/AmenityCard';
 import AmenityDrawer from '@/components/map/AmenityDrawer';
 import ItineraryPanel from '@/components/map/ItineraryPanel';
 import DirectionsPanel from '@/components/map/DirectionsPanel';
-import type { DirectionsRequest, DirectionsSummary } from '@/components/map/directions';
+import { buildItineraryRequest, MAX_ROUTE_STOPS, type DirectionsRequest, type DirectionsSummary } from '@/components/map/directions';
 import { useAuth } from '@/context/AuthContext';
 import { savedApi, itineraryApi, historyApi, type SavedItinerary } from '@/lib/auth/api';
 import {
@@ -173,6 +173,7 @@ function MapPageContent() {
   const [directionsResult, setDirectionsResult] = useState<DirectionsSummary | null>(null);
   const [directionsError, setDirectionsError] = useState<string | null>(null);
   const [directionsLoading, setDirectionsLoading] = useState(false);
+  const [directionsSource, setDirectionsSource] = useState<'place' | 'itinerary' | 'quick' | null>(null);
   const [mapCenter,        setMapCenter]        = useState({ lat: 39.7392, lng: -104.9903 });
   const [filtersOpen,      setFiltersOpen]      = useState(false);
   const [sheetSnap,        setSheetSnap]        = useState<'collapsed'|'half'|'full'>('collapsed');
@@ -314,16 +315,28 @@ function MapPageContent() {
     setDirectionsResult(null);
     setDirectionsError(null);
     setDirectionsLoading(false);
+    setDirectionsSource('place');
     setDirectionsDestination(destination);
     setSidebarMode('directions');
     snapSheet('half');
   }, [snapSheet]);
 
-  const requestDirections = useCallback((request: DirectionsRequest) => {
+  const requestRoute = useCallback((request: DirectionsRequest, source: 'place' | 'itinerary' | 'quick') => {
     setDirectionsResult(null);
     setDirectionsError(null);
     setDirectionsLoading(true);
+    setDirectionsSource(source);
     setDirectionsRequest(request);
+  }, []);
+
+  const requestDirections = useCallback((request: DirectionsRequest) => requestRoute(request, 'place'), [requestRoute]);
+
+  const clearDirections = useCallback(() => {
+    setDirectionsRequest(null);
+    setDirectionsResult(null);
+    setDirectionsError(null);
+    setDirectionsLoading(false);
+    setDirectionsSource(null);
   }, []);
 
   const receiveDirections = useCallback((result: DirectionsSummary | null, error: string | null) => {
@@ -333,8 +346,22 @@ function MapPageContent() {
   }, []);
 
   useEffect(() => {
-    if (sidebarMode !== 'directions') setDirectionsRequest(null);
-  }, [sidebarMode]);
+    if (sidebarMode !== 'directions' && sidebarMode !== 'itinerary') clearDirections();
+  }, [sidebarMode, clearDirections]);
+
+  const previousStops = useRef(itineraryStops);
+  useEffect(() => {
+    if (previousStops.current !== itineraryStops) {
+      previousStops.current = itineraryStops;
+      if (directionsSource === 'itinerary') {
+        clearDirections();
+        const addresses = itineraryStops.map(stop => stop.amenity.address);
+        if (addresses.length >= 2 && addresses.length <= MAX_ROUTE_STOPS && addresses.every(address => address.trim())) {
+          requestRoute(buildItineraryRequest(addresses), 'itinerary');
+        }
+      }
+    }
+  }, [itineraryStops, directionsSource, clearDirections, requestRoute]);
  
   const backToList = useCallback(() => {
     setSidebarMode('list'); setDetailAmenity(null); setDetailNearby(null); setSelectedId(null);
@@ -607,7 +634,9 @@ function MapPageContent() {
         onRemoveStop={id => setItineraryStops(p => p.filter(s => s.amenityId !== id))}
         onClearAll={() => setItineraryStops([])}
         onClose={backToList}
-        allAmenities={amenities} />
+        allAmenities={amenities} routeSource={directionsSource}
+        routeResult={directionsResult} routeError={directionsError} routeLoading={directionsLoading}
+        onRoute={requestRoute} onClearRoute={clearDirections} />
       {user && itineraryStops.length > 0 && (
         <div className="px-4 pb-3 shrink-0 border-t border-zinc-100 pt-3">
           <SaveItineraryButton onSave={saveItinerary} saving={itinerarySaving} saved={itinerarySaved} />
