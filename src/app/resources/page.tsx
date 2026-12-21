@@ -1,4 +1,5 @@
-import { getKosherResources, getEvents, getAmenities, getSynagogues } from '@/lib/api';
+import { getKosherResources, getEvents, getAmenities } from '@/lib/api';
+import { isChabadLocation } from '@/lib/chabad';
 import { ExternalLink, Calendar, Clock, MapPin, BookOpen, Heart, Globe, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
  
@@ -11,16 +12,18 @@ export default async function ResourcesPage({
 }: {
   searchParams: { category?: string };
 }) {
-  const [resources, events, institutions, synagogues] = await Promise.all([
+  const [resources, events, amenities] = await Promise.all([
     getKosherResources(),
     getEvents(),
-    getAmenities(['jewish_center', 'jewish_school']),
-    getSynagogues(),
+    getAmenities(['jewish_center', 'jewish_school', 'synagogue']),
   ]);
  
   const activeCat = searchParams.category || 'All';
   const filteredRes = activeCat === 'All' ? resources : resources.filter(r => r.category === activeCat);
-  const chabadSynagogues = synagogues.filter(a => a.denomination?.toLowerCase().includes('chabad'));
+  const chabadLocations = amenities.filter(a => a.category !== 'jewish_school' && isChabadLocation(a));
+  const institutions = amenities.filter(a =>
+    a.category === 'jewish_school' || (a.category === 'jewish_center' && !isChabadLocation(a))
+  );
  
   // Filter institutions by category param — Education = schools, Community = centers
   const filteredInstitutions = activeCat === 'Education'
@@ -103,14 +106,15 @@ export default async function ResourcesPage({
                 <h2 className="text-lg font-bold text-zinc-900">Chabad in Colorado</h2>
               </div>
               <p className="text-xs text-zinc-500 mb-4">
-                Our map currently has limited Chabad listings. For more locations, visit the{' '}
+                Explore our <Link href="/chabad" className="text-blue-600 hover:text-blue-700">Chabad locations</Link>.
+                Listings may be incomplete or out of date; for more locations, visit the{' '}
                 <a href="https://www.chabad.org/jewish-centers/state/Colorado" target="_blank" rel="noopener noreferrer"
                   className="text-blue-600 hover:text-blue-700">
                   Colorado Chabad directory
                 </a>.
               </p>
               <div className="space-y-3">
-                {chabadSynagogues.map(a => (
+                {chabadLocations.map(a => (
                   <div key={a.id} className="card p-4">
                     <div className="flex items-start justify-between gap-2 flex-wrap">
                       <h3 className="font-semibold text-zinc-900 text-sm">{a.name}</h3>
@@ -121,7 +125,7 @@ export default async function ResourcesPage({
                             Website <ExternalLink className="w-3 h-3" />
                           </a>
                         )}
-                        <Link href="/map?filter=synagogue"
+                        <Link href={`/map?amenity=${encodeURIComponent(a.id)}`}
                           className="flex items-center gap-1 text-xs text-zinc-400 hover:text-blue-600 transition-colors">
                           <MapPin className="w-3 h-3" /> Map
                         </Link>

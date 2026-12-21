@@ -22,6 +22,7 @@ export default function Footer() {
               { href: '/synagogues', label: 'Synagogues' },
               { href: '/kosher', label: 'Kosher Food' },
               { href: '/resources', label: 'Resources' },
+              { href: '/chabad', label: 'Chabad' },
             ].map(({ href, label }) => (
               <Link key={href} href={href} className="text-xs text-zinc-400 hover:text-blue-600 transition-colors">
                 {label}

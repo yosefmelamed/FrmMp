@@ -4,6 +4,7 @@
 // ============================================================
 
 import type { Amenity, AmenityCategory, DriveTimeResult, Event, KosherResource } from '@/types';
+import { CHABAD_LOCATIONS, mergeChabadLocations } from '@/lib/chabad';
 import {
   MOCK_AMENITIES, MOCK_EVENTS, MOCK_KOSHER_RESOURCES,
   mockCalculateDriveTime, MOCK_CENTER,
@@ -23,21 +24,23 @@ async function apiFetch<T>(path: string): Promise<T> {
 export async function getAmenities(categories?: AmenityCategory[]): Promise<Amenity[]> {
   if (USE_MOCK) {
     await simulateDelay(150);
-    if (!categories || categories.length === 0) return MOCK_AMENITIES;
-    return MOCK_AMENITIES.filter(a => categories.includes(a.category));
+    const amenities = mergeChabadLocations(MOCK_AMENITIES);
+    return !categories?.length ? amenities : amenities.filter(a => categories.includes(a.category));
   }
   // Real API returns { items, total } — extract items
   const params = new URLSearchParams({ limit: '200' });
   if (categories?.length) params.set('category', categories.join(','));
   const data = await apiFetch<{ items: Amenity[]; total: number }>(`/api/amenities?${params}`);
-  return data.items;
+  return mergeChabadLocations(data.items, categories);
 }
 
 export async function getAmenityById(id: string): Promise<Amenity | null> {
   if (USE_MOCK) {
     await simulateDelay(80);
-    return MOCK_AMENITIES.find(a => a.id === id) ?? null;
+    return mergeChabadLocations(MOCK_AMENITIES).find(a => a.id === id) ?? null;
   }
+  const chabadLocation = CHABAD_LOCATIONS.find(a => a.id === id);
+  if (chabadLocation) return chabadLocation;
   return apiFetch<Amenity>(`/api/amenities/${id}`);
 }
 

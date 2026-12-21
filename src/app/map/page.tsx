@@ -145,6 +145,7 @@ function MapPageContent() {
   const { user, token } = useAuth();
  
   const searchParams = useSearchParams();
+  const requestedAmenityId = searchParams.get('amenity');
   const [amenities,        setAmenities]        = useState<Amenity[]>([]);
   const [loading,          setLoading]          = useState(true);
   const [activeCategories, setActiveCategories] = useState<Set<AmenityCategory>>(() => {
@@ -196,8 +197,16 @@ function MapPageContent() {
   useEffect(() => {
     Promise.all([getAmenities(), Promise.resolve(getMapCenter())]).then(([data, center]) => {
       setAmenities(data); setMapCenter(center); setLoading(false);
+      const requestedAmenity = data.find(a => a.id === requestedAmenityId);
+      if (requestedAmenity) {
+        setActiveCategories(new Set([requestedAmenity.category]));
+        setSelectedId(requestedAmenity.id);
+        setDetailAmenity(requestedAmenity);
+        setSidebarMode('detail');
+        snapSheet('half');
+      }
     });
-  }, []);
+  }, [requestedAmenityId, snapSheet]);
  
   // Load saved items
   useEffect(() => {

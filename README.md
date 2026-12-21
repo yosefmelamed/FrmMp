@@ -10,6 +10,7 @@ A full-featured community hub for NYC's Jewish community, built with Next.js 14,
 - **Synagogues Directory** — filterable by denomination with detailed info
 - **Kosher Food Guide** — restaurants, groceries, bakeries, butchers with certification info
 - **Resources Page** — events calendar, online resources, schools & community orgs
+- **Colorado Chabad Locations** — a shared-list-based directory and approximate map pins
 
 ## Mock / Real API Toggle
 
@@ -84,6 +85,16 @@ The map's Areas layer uses the City and County of Denver's
 The bundled GeoJSON is a snapshot of the city's dataset, retrieved on December 21, 2026.
 It covers Denver's 78 statistical neighborhoods, not neighboring municipalities.
 The source's terms and accuracy limitations apply; it is not for engineering purposes.
+
+## Colorado Chabad locations
+
+The Chabad directory and map include the app's existing records and locations from the
+[shared list](https://claude.ai/artifact/P3Z9VkhjcLsAaaB7vrJazK#2e8ff9e7-5338).
+The list may be incomplete and addresses have not been independently verified.
+New map coordinates were obtained from the U.S. Census Bureau's
+[geocoder](https://www.census.gov/data/developers/data-sets/Geocoding-services.html)
+on December 21, 2026; address-range geocodes are approximate, not verified entrances.
+Listings with missing or conflicting addresses are not mapped. Confirm details before visiting.
 
 ## Connecting Your Backend
 

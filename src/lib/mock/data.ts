@@ -4,6 +4,7 @@
 // ============================================================
 
 import type { Amenity, Event, KosherResource, DriveTimeResult } from '@/types';
+import { mergeChabadLocations } from '@/lib/chabad';
 
 export const MOCK_CENTER = { lat: 39.7392, lng: -104.9903 };
 
@@ -724,7 +725,6 @@ export const MOCK_AMENITIES: Amenity[] = [
     tags: ['Bikur Cholim', 'Medical Assistance', 'Hospital Visits', 'Kosher Meals', 'Community Support'],
   },
 
-
 ];
 
 export const MOCK_EVENTS: Event[] = [
@@ -836,8 +836,9 @@ export const MOCK_KOSHER_RESOURCES: KosherResource[] = [
 ];
 
 export function mockCalculateDriveTime(originId: string, destinationId: string): DriveTimeResult {
-  const origin = MOCK_AMENITIES.find((a) => a.id === originId);
-  const dest = MOCK_AMENITIES.find((a) => a.id === destinationId);
+  const amenities = mergeChabadLocations(MOCK_AMENITIES);
+  const origin = amenities.find((a) => a.id === originId);
+  const dest = amenities.find((a) => a.id === destinationId);
   if (!origin || !dest) {
     return { originId, destinationId, duration: 0, distance: 0, durationText: 'Unknown', distanceText: 'Unknown' };
   }
