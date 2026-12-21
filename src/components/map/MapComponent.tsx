@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import type { Amenity, AmenityCategory, NearbyPlace } from '@/types';
 import { CATEGORY_CONFIG } from '@/components/ui/CategoryBadge';
+import { parseNeighborhoods, type Neighborhood } from './neighborhoods';
  
 // ─── Map styles ───────────────────────────────────────────────────────────────
 const MAP_STYLES: any[] = [
@@ -55,59 +56,40 @@ const ERUV_BOUNDARIES: Record<string, { label: string; color: string; coords: { 
 };
 type EruvKey = 'west' | 'east' | 'southeast';
  
-// ─── Community area overlays ──────────────────────────────────────────────────
-const COMMUNITY_AREAS = {
-  downtown_denver: {
-    label: 'Downtown Denver', sublabel: 'Bais Menachem', color: '#b45309',
-    center: { lat: 39.7280, lng: -104.9490 },
-    coords: [
-      { lat: 39.7580, lng: -105.0150 }, { lat: 39.7580, lng: -104.9200 },
-      { lat: 39.7050, lng: -104.9200 }, { lat: 39.7050, lng: -104.9800 },
-      { lat: 39.7200, lng: -105.0100 }, { lat: 39.7580, lng: -105.0150 },
-    ],
-  },
-  south_metro: {
-    label: 'South Metro', sublabel: 'Chabad Jewish Center', color: '#0e7490',
-    center: { lat: 39.5500, lng: -104.8900 },
-    coords: [
-      { lat: 39.6400, lng: -105.0000 }, { lat: 39.6400, lng: -104.7800 },
-      { lat: 39.4800, lng: -104.7800 }, { lat: 39.4800, lng: -105.0000 },
-    ],
-  },
-  boulder: {
-    label: 'Boulder', sublabel: 'Boulder County Center for Judaism', color: '#15803d',
-    center: { lat: 40.0150, lng: -105.2705 },
-    coords: [
-      { lat: 40.0750, lng: -105.3800 }, { lat: 40.0750, lng: -105.1500 },
-      { lat: 39.9500, lng: -105.1500 }, { lat: 39.9500, lng: -105.3800 },
-    ],
-  },
-  longmont: {
-    label: 'Longmont', sublabel: 'Chabad of Longmont', color: '#6d28d9',
-    center: { lat: 40.1672, lng: -105.1019 },
-    coords: [
-      { lat: 40.2400, lng: -105.2000 }, { lat: 40.2400, lng: -105.0000 },
-      { lat: 40.0900, lng: -105.0000 }, { lat: 40.0900, lng: -105.2000 },
-    ],
-  },
-  colorado_springs: {
-    label: 'Colorado Springs', sublabel: 'Chabad of Southern Colorado', color: '#be185d',
-    center: { lat: 38.8850, lng: -104.8214 },
-    coords: [
-      { lat: 39.0500, lng: -104.9500 }, { lat: 39.0500, lng: -104.6500 },
-      { lat: 38.7000, lng: -104.6500 }, { lat: 38.7000, lng: -104.9500 },
-    ],
-  },
-  englewood: {
-    label: 'Englewood / SE', sublabel: 'Chabad of SE Denver', color: '#9a3412',
-    center: { lat: 39.6485, lng: -104.9878 },
-    coords: [
-      { lat: 39.7050, lng: -105.0200 }, { lat: 39.7050, lng: -104.9200 },
-      { lat: 39.6000, lng: -104.9200 }, { lat: 39.6000, lng: -105.0200 },
-    ],
-  },
-} as const;
-type CommunityKey = keyof typeof COMMUNITY_AREAS;
+type CommunityKey = number;
+
+function NeighborhoodLegend({ neighborhoods, error, visible, focused, onToggle, onSelect }: {
+  neighborhoods: Neighborhood[]; error: string | null; visible: boolean; focused: CommunityKey | null;
+  onToggle: () => void; onSelect: (id: CommunityKey) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const matches = neighborhoods.filter(area => area.name.toLowerCase().includes(search.toLowerCase().trim()));
+  return (
+    <div className="p-2">
+      <button onClick={onToggle} className="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg hover:bg-zinc-50 mb-1 pb-2 border-b border-zinc-50">
+        <div className={`w-3 h-3 rounded-sm border-2 shrink-0 ${visible ? 'bg-zinc-700 border-zinc-700' : 'border-zinc-300'}`}/>
+        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wide">Show all areas</span>
+      </button>
+      <input aria-label="Search neighborhoods" placeholder="Search neighborhoods" value={search}
+        onChange={event => setSearch(event.target.value)}
+        className="w-full px-2 py-1.5 mb-1 border border-zinc-200 rounded text-xs" />
+      {error ? <p role="alert" className="px-2 py-1 text-xs text-red-600">{error}</p> :
+        neighborhoods.length === 0 ? <p className="px-2 py-1 text-xs text-zinc-500">Loading neighborhoods…</p> :
+        matches.length === 0 ? <p className="px-2 py-1 text-xs text-zinc-500">No neighborhoods found.</p> :
+        <div className="space-y-0.5 max-h-56 overflow-y-auto">
+          {matches.map(area => (
+            <button key={area.id} onClick={() => onSelect(area.id)} disabled={!visible}
+              className={`flex items-center gap-2 w-full px-2 py-1.5 rounded-lg text-left ${focused === area.id ? 'bg-zinc-50' : 'hover:bg-zinc-50'} ${!visible ? 'opacity-40' : ''}`}>
+              <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: area.color }}/>
+              <span className="text-xs font-semibold text-zinc-600 flex-1">{area.name}</span>
+              <span className="text-[10px]" style={{ color: area.color }}>{focused === area.id ? '✓' : '→'}</span>
+            </button>
+          ))}
+        </div>}
+      <p className="text-[9px] text-zinc-400 px-2 pt-1.5">Denver statistical neighborhoods · <a href="https://www.arcgis.com/home/item.html?id=3e57d472afbf4326867c1a4c9d4e7c91" target="_blank" rel="noopener noreferrer" className="underline">Source</a></p>
+    </div>
+  );
+}
  
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function getBounds(coords: readonly { lat: number; lng: number }[]) {
@@ -174,7 +156,7 @@ export default function MapComponent({
   const infoWindowRef      = useRef<any>(null);
   const eruvPolygonsRef    = useRef<Map<EruvKey, any>>(new Map());
   const eruvPolylinesRef   = useRef<Map<EruvKey, any>>(new Map());
-  const communityPolysRef  = useRef<Map<CommunityKey, any>>(new Map());
+  const communityPolysRef  = useRef<Map<CommunityKey, any[]>>(new Map());
   const idleListenerRef         = useRef<any>(null);
   const refetchTimerRef         = useRef<any>(null);
   const activeNearbyTypesRef    = useRef<Set<NearbyType>>(new Set());
@@ -186,6 +168,8 @@ export default function MapComponent({
   const [focusedEruv,        setFocusedEruv]        = useState<EruvKey | null>(null);
   const [showCommunities,    setShowCommunities]    = useState(true);
   const [focusedCommunity,   setFocusedCommunity]   = useState<CommunityKey | null>(null);
+  const [neighborhoods,      setNeighborhoods]      = useState<Neighborhood[]>([]);
+  const [neighborhoodError,  setNeighborhoodError]  = useState<string | null>(null);
   const [legendTab,          setLegendTab]          = useState<'eruv'|'community'|'nearby'>('eruv');
   const [legendOpen,         setLegendOpen]         = useState(false);
   const [nearbyPlaces,       setNearbyPlaces]       = useState<NearbyPlace[]>([]);
@@ -204,7 +188,26 @@ export default function MapComponent({
   }, []);
  
   const fitToEruv      = useCallback((k: EruvKey)      => fitToBounds(ERUV_BOUNDARIES[k].coords),      [fitToBounds]);
-  const fitToCommunity = useCallback((k: CommunityKey) => fitToBounds(COMMUNITY_AREAS[k].coords, 80), [fitToBounds]);
+  const fitToCommunity = useCallback((k: CommunityKey) => {
+    const area = neighborhoods.find(neighborhood => neighborhood.id === k);
+    if (area) fitToBounds(area.coords, 80);
+  }, [fitToBounds, neighborhoods]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/denver-neighborhoods.geojson', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then(data => setNeighborhoods(parseNeighborhoods(data)))
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        console.error('Failed to load Denver neighborhoods:', error);
+        setNeighborhoodError('Unable to load neighborhood boundaries.');
+      });
+    return () => controller.abort();
+  }, []);
  
   // ── Init map ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -391,22 +394,27 @@ export default function MapComponent({
   useEffect(() => {
     if (!mapLoaded || !mapInstance.current) return;
     const gm = (window as any).google.maps;
-    (Object.keys(COMMUNITY_AREAS) as CommunityKey[]).forEach(key => {
-      if (communityPolysRef.current.has(key)) return;
-      const area = COMMUNITY_AREAS[key];
-      const poly = new gm.Polygon({
-        paths: area.coords, map: mapInstance.current, visible: showCommunities,
-        strokeColor: area.color, strokeOpacity: 0.45, strokeWeight: 1.5,
-        fillColor: area.color, fillOpacity: 0.06, clickable: true, zIndex: 1,
+    neighborhoods.forEach(area => {
+      const polygons = area.polygons.map(paths => {
+        const poly = new gm.Polygon({
+          paths, map: mapInstance.current,
+          strokeColor: area.color, strokeOpacity: 0.45, strokeWeight: 1.5,
+          fillColor: area.color, fillOpacity: 0.06, clickable: true, zIndex: 1,
+        });
+        poly.addListener('click', () => {
+          setFocusedCommunity(area.id); setShowCommunities(true);
+          fitToCommunity(area.id); setLegendTab('community'); setLegendOpen(true);
+        });
+        return poly;
       });
-      poly.addListener('click', () => {
-        setFocusedCommunity(key); setShowCommunities(true);
-        fitToCommunity(key); setLegendTab('community'); setLegendOpen(true);
-      });
-      communityPolysRef.current.set(key, poly);
+      communityPolysRef.current.set(area.id, polygons);
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapLoaded]);
+    const polygons = communityPolysRef.current;
+    return () => {
+      polygons.forEach(group => group.forEach(poly => poly.setMap(null)));
+      polygons.clear();
+    };
+  }, [mapLoaded, neighborhoods, fitToCommunity]);
  
   // ── Sync eruv visibility ──────────────────────────────────────────────────
   useEffect(() => {
@@ -416,15 +424,15 @@ export default function MapComponent({
  
   // ── Sync community visibility + focus style ───────────────────────────────
   useEffect(() => {
-    communityPolysRef.current.forEach(p => p.setVisible(showCommunities));
-  }, [showCommunities]);
+    communityPolysRef.current.forEach(group => group.forEach(poly => poly.setVisible(showCommunities)));
+  }, [showCommunities, neighborhoods, mapLoaded]);
  
   useEffect(() => {
-    communityPolysRef.current.forEach((poly, key) => {
+    communityPolysRef.current.forEach((group, key) => {
       const f = key === focusedCommunity;
-      poly.setOptions({ strokeOpacity: f ? 0.9 : 0.45, strokeWeight: f ? 2.5 : 1.5, fillOpacity: f ? 0.14 : 0.06 });
+      group.forEach(poly => poly.setOptions({ strokeOpacity: f ? 0.9 : 0.45, strokeWeight: f ? 2.5 : 1.5, fillOpacity: f ? 0.14 : 0.06 }));
     });
-  }, [focusedCommunity]);
+  }, [focusedCommunity, neighborhoods, mapLoaded]);
  
  
   // Fetch nearby places for ALL active types using current map viewport bounds
@@ -769,9 +777,9 @@ export default function MapComponent({
  
   const handleCommunityLegend = useCallback((key: CommunityKey) => {
     if (!showCommunities) setShowCommunities(true);
-    if (focusedCommunity === key) { setFocusedCommunity(null); fitToBounds([{ lat: 38.7, lng: -105.1 }, { lat: 40.3, lng: -104.65 }], 40); }
+    if (focusedCommunity === key) { setFocusedCommunity(null); fitToBounds(neighborhoods.flatMap(area => area.coords), 40); }
     else { setFocusedCommunity(key); fitToCommunity(key); }
-  }, [showCommunities, focusedCommunity, fitToCommunity, fitToBounds]);
+  }, [showCommunities, focusedCommunity, fitToCommunity, fitToBounds, neighborhoods]);
  
   // Listen for external toggle (from the Layers button in map/page.tsx)
   useEffect(() => {
@@ -780,7 +788,7 @@ export default function MapComponent({
     return () => window.removeEventListener('toggleMapLegend', handler);
   }, []);
  
-  if (error === 'no-key') return <MapPlaceholder amenities={amenities} onSelect={onSelect} onOpenDrawer={onOpenDrawer} onAddToItinerary={onAddToItinerary} />;
+  if (error === 'no-key') return <MapPlaceholder amenities={amenities} onSelect={onSelect} onOpenDrawer={onOpenDrawer} onAddToItinerary={onAddToItinerary} neighborhoods={neighborhoods} neighborhoodError={neighborhoodError} />;
   if (error) return <div className="w-full h-full flex items-center justify-center bg-zinc-50"><p className="text-zinc-400 text-sm">Failed to load Google Maps.</p></div>;
  
  
@@ -822,30 +830,9 @@ export default function MapComponent({
  
           {/* Community tab */}
           {legendTab === 'community' && (
-            <div className="p-2">
-              <button onClick={() => { setShowCommunities(v => !v); setFocusedCommunity(null); }}
-                className="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg hover:bg-zinc-50 mb-1 pb-2 border-b border-zinc-50">
-                <div className={`w-3 h-3 rounded-sm border-2 shrink-0 transition-colors ${showCommunities ? 'bg-zinc-700 border-zinc-700' : 'border-zinc-300'}`}/>
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wide">Show all areas</span>
-              </button>
-              <div className="space-y-0.5">
-                {(Object.keys(COMMUNITY_AREAS) as CommunityKey[]).map(key => {
-                  const area = COMMUNITY_AREAS[key]; const foc = focusedCommunity === key;
-                  return (
-                    <button key={key} onClick={() => handleCommunityLegend(key)} disabled={!showCommunities}
-                      className={`flex items-start gap-2 w-full px-2 py-1.5 rounded-lg text-left transition-all ${foc ? 'bg-zinc-50' : 'hover:bg-zinc-50'} ${!showCommunities ? 'opacity-40' : ''}`}>
-                      <div className="w-2.5 h-2.5 rounded-sm shrink-0 mt-0.5" style={{ backgroundColor: area.color, opacity: 0.75 }}/>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-xs font-semibold leading-tight truncate ${foc ? 'text-zinc-800' : 'text-zinc-600'}`}>{area.label}</p>
-                        <p className="text-[10px] text-zinc-400 truncate leading-tight">{area.sublabel}</p>
-                      </div>
-                      <span className="text-[10px] shrink-0 mt-0.5" style={{ color: area.color }}>{foc ? '✓' : '→'}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-[9px] text-zinc-300 px-2 pt-1.5">Click area or legend to zoom.</p>
-            </div>
+            <NeighborhoodLegend neighborhoods={neighborhoods} error={neighborhoodError} visible={showCommunities}
+              focused={focusedCommunity} onToggle={() => { setShowCommunities(v => !v); setFocusedCommunity(null); }}
+              onSelect={handleCommunityLegend} />
           )}
  
           {/* Nearby tab */}
@@ -888,11 +875,13 @@ export default function MapComponent({
 }
  
 // ─── No-key placeholder ───────────────────────────────────────────────────────
-function MapPlaceholder({ amenities = [], onSelect, onOpenDrawer, onAddToItinerary }: {
+function MapPlaceholder({ amenities = [], onSelect, onOpenDrawer, onAddToItinerary, neighborhoods, neighborhoodError }: {
   amenities: Amenity[];
   onSelect: (a: Amenity | null) => void;
   onOpenDrawer: (a: Amenity) => void;
   onAddToItinerary?: (a: Amenity) => void;
+  neighborhoods: Neighborhood[];
+  neighborhoodError: string | null;
 }) {
   const [hoveredId,         setHoveredId]         = useState<string | null>(null);
   const [focusedEruv,       setFocusedEruv]       = useState<EruvKey | null>(null);
@@ -901,8 +890,6 @@ function MapPlaceholder({ amenities = [], onSelect, onOpenDrawer, onAddToItinera
   const [focusedCommunity,  setFocusedCommunity]  = useState<CommunityKey | null>(null);
   const [legendTab,         setLegendTab]         = useState<'eruv'|'community'|'nearby'>('eruv');
   const [legendOpen,        setLegendOpen]        = useState(false);
- 
-  const positions = [[55,55],[38,45],[20,35],[48,28],[62,40],[72,60],[30,68],[50,72],[65,25],[25,58],[42,80],[78,45],[35,20],[60,78],[15,50],[80,30],[45,62],[70,15]];
  
   const handleEruvLegend = (k: EruvKey) => {
     const on = visibleEruvs.has(k);
@@ -915,14 +902,12 @@ function MapPlaceholder({ amenities = [], onSelect, onOpenDrawer, onAddToItinera
     setFocusedCommunity(p => p === k ? null : k);
   };
  
-  const communityShapes = [
-    { key: 'downtown_denver' as CommunityKey, points: '12%,22% 62%,22% 62%,58% 12%,58%',    color: '#b45309' },
-    { key: 'south_metro'     as CommunityKey, points: '12%,58% 70%,58% 70%,90% 12%,90%',    color: '#0e7490' },
-    { key: 'boulder'         as CommunityKey, points: '62%,15% 88%,15% 88%,42% 62%,42%',    color: '#15803d' },
-    { key: 'longmont'        as CommunityKey, points: '62%,2% 88%,2% 88%,15% 62%,15%',      color: '#6d28d9' },
-    { key: 'colorado_springs'as CommunityKey, points: '20%,90% 75%,90% 75%,100% 20%,100%',  color: '#be185d' },
-    { key: 'englewood'       as CommunityKey, points: '12%,50% 55%,50% 55%,65% 12%,65%',    color: '#9a3412' },
-  ];
+  const allCoords = neighborhoods.flatMap(area => area.coords);
+  const bounds = allCoords.length ? getBounds(allCoords) : { north: 39.9, south: 39.6, west: -105.1, east: -104.6 };
+  const project = ({ lat, lng }: { lat: number; lng: number }) => ({
+    x: 5 + 90 * (lng - bounds.west) / (bounds.east - bounds.west),
+    y: 5 + 90 * (bounds.north - lat) / (bounds.north - bounds.south),
+  });
   const eruvShapes = [
     { key: 'west'      as EruvKey, points: '15%,28% 40%,28% 40%,58% 15%,58%',         color: '#7c3aed' },
     { key: 'east'      as EruvKey, points: '42%,23% 72%,23% 72%,60% 42%,60%',         color: '#0369a1' },
@@ -941,11 +926,18 @@ function MapPlaceholder({ amenities = [], onSelect, onOpenDrawer, onAddToItinera
         <line x1="0" y1="25%" x2="100%" y2="25%" stroke="#f5f5f3" strokeWidth="2.5"/>
         <line x1="0" y1="75%" x2="100%" y2="75%" stroke="#f5f5f3" strokeWidth="2.5"/>
         <rect x="55%" y="30%" width="8%" height="12%" rx="3" fill="#e8f0e8"/>
-        {showCommunities && communityShapes.map(({ key, points, color }) => (
-          <polygon key={key} points={points} fill={color} fillOpacity={focusedCommunity===key?0.15:0.06}
-            stroke={color} strokeWidth={focusedCommunity===key?2:1} strokeOpacity={focusedCommunity===key?0.8:0.4}
-            style={{ cursor:'pointer' }} onClick={() => handleCommunityLegend(key)}/>
-        ))}
+        <svg x="0" y="0" width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+          {showCommunities && neighborhoods.map(area => (
+            <path key={area.id} d={area.polygons.flatMap(polygon => polygon.map(ring =>
+              ring.map((point, index) => {
+                const { x, y } = project(point);
+                return `${index === 0 ? 'M' : 'L'}${x},${y}`;
+              }).join(' ') + ' Z'
+            )).join(' ')} fill={area.color} fillRule="evenodd" fillOpacity={focusedCommunity===area.id?0.2:0.08}
+              stroke={area.color} strokeWidth={focusedCommunity===area.id?0.3:0.12} strokeOpacity={focusedCommunity===area.id?0.9:0.5}
+              style={{ cursor:'pointer' }} onClick={() => handleCommunityLegend(area.id)}/>
+          ))}
+        </svg>
         {eruvShapes.map(({ key, points, color }) => !visibleEruvs.has(key) ? null : (
           <polygon key={key} points={points} fill={color} fillOpacity={focusedEruv===key?0.12:0.05}
             stroke={color} strokeWidth={focusedEruv===key?2.5:1.5} strokeDasharray="6,4" strokeOpacity={focusedEruv===key?1:0.65}
@@ -953,10 +945,10 @@ function MapPlaceholder({ amenities = [], onSelect, onOpenDrawer, onAddToItinera
         ))}
       </svg>
  
-      {(amenities ?? []).slice(0, 16).map((amenity, i) => {
-        const cfg = CATEGORY_CONFIG[amenity.category]; const pos = positions[i]??[50,50]; const isHov = hoveredId===amenity.id;
+      {(amenities ?? []).slice(0, 16).map(amenity => {
+        const cfg = CATEGORY_CONFIG[amenity.category]; const pos = project(amenity); const isHov = hoveredId===amenity.id;
         return (
-          <div key={amenity.id} className="absolute cursor-pointer" style={{ left:`${pos[0]}%`, top:`${pos[1]}%`, transform:'translate(-50%,-100%)' }}
+          <div key={amenity.id} className="absolute cursor-pointer" style={{ left:`${pos.x}%`, top:`${pos.y}%`, transform:'translate(-50%,-100%)' }}
             onMouseEnter={() => setHoveredId(amenity.id)} onMouseLeave={() => setHoveredId(null)}
             onClick={() => { onSelect(amenity); onOpenDrawer(amenity); }}>
             <div className={`transition-transform duration-150 ${isHov?'scale-125':'scale-100'}`}>
@@ -1005,29 +997,9 @@ function MapPlaceholder({ amenities = [], onSelect, onOpenDrawer, onAddToItinera
             </div>
           )}
           {legendTab==='community' && (
-            <div className="p-2">
-              <button onClick={()=>{setShowCommunities(v=>!v);setFocusedCommunity(null);}} className="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg hover:bg-zinc-50 mb-1 pb-2 border-b border-zinc-50">
-                <div className={`w-3 h-3 rounded-sm border-2 shrink-0 ${showCommunities?'bg-zinc-700 border-zinc-700':'border-zinc-300'}`}/>
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wide">Show all areas</span>
-              </button>
-              <div className="space-y-0.5">
-                {(Object.keys(COMMUNITY_AREAS) as CommunityKey[]).map(key => {
-                  const area=COMMUNITY_AREAS[key]; const foc=focusedCommunity===key;
-                  return (
-                    <button key={key} onClick={()=>handleCommunityLegend(key)} disabled={!showCommunities}
-                      className={`flex items-start gap-2 w-full px-2 py-1.5 rounded-lg text-left ${foc?'bg-zinc-50':'hover:bg-zinc-50'} ${!showCommunities?'opacity-40':''}`}>
-                      <div className="w-2.5 h-2.5 rounded-sm shrink-0 mt-0.5" style={{backgroundColor:area.color,opacity:0.75}}/>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-xs font-semibold leading-tight truncate ${foc?'text-zinc-800':'text-zinc-600'}`}>{area.label}</p>
-                        <p className="text-[10px] text-zinc-400 truncate">{area.sublabel}</p>
-                      </div>
-                      <span className="text-[10px] shrink-0 mt-0.5" style={{color:area.color}}>{foc?'✓':'→'}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-[9px] text-zinc-300 px-2 pt-1.5">Click area or legend to zoom.</p>
-            </div>
+            <NeighborhoodLegend neighborhoods={neighborhoods} error={neighborhoodError} visible={showCommunities}
+              focused={focusedCommunity} onToggle={() => { setShowCommunities(v => !v); setFocusedCommunity(null); }}
+              onSelect={handleCommunityLegend} />
           )}
           {legendTab==='nearby' && (
             <div className="p-2 space-y-0.5">

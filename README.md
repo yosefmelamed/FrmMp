@@ -77,6 +77,14 @@ src/
 
 The map will show a stylized placeholder until a Google Maps API key is provided.
 
+## Denver neighborhood boundaries
+
+The map's Areas layer uses the City and County of Denver's
+[statistical neighborhood boundaries](https://www.arcgis.com/home/item.html?id=3e57d472afbf4326867c1a4c9d4e7c91).
+The bundled GeoJSON is a snapshot of the city's dataset, retrieved on December 21, 2026.
+It covers Denver's 78 statistical neighborhoods, not neighboring municipalities.
+The source's terms and accuracy limitations apply; it is not for engineering purposes.
+
 ## Connecting Your Backend
 
 Replace the real API branches in `src/lib/api/index.ts`:
