@@ -9,7 +9,7 @@ interface AmenityCardProps {
   amenity: Amenity;
   compact?: boolean;
   selected?: boolean;
-  /** Show a plain <a> directions link — safe to use from Server Components */
+  /** Show a directions link — safe to use from Server Components */
   showDirectionsLink?: boolean;
   onSelect?: (a: Amenity) => void;
   onAddToItinerary?: (a: Amenity) => void;
@@ -37,7 +37,7 @@ export default function AmenityCard({
   savingThis = false,
 }: AmenityCardProps) {
   const firstHoursEntry = amenity.hours ? Object.entries(amenity.hours)[0] : null;
-  const directionsHref = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(amenity.address)}`;
+  const directionsHref = `/map?amenity=${encodeURIComponent(amenity.id)}&directions=1`;
 
   return (
     <div
@@ -164,8 +164,6 @@ export default function AmenityCard({
           {showDirectionsLink && (
             <a
               href={directionsHref}
-              target="_blank"
-              rel="noopener noreferrer"
               className="flex items-center gap-1 text-xs text-zinc-400 hover:text-blue-600 transition-colors px-2 py-1 rounded-md hover:bg-blue-50"
             >
               <Navigation className="w-3 h-3" />

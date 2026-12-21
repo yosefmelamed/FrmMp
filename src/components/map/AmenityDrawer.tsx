@@ -13,18 +13,12 @@ interface AmenityDrawerProps {
   onClose: () => void;
   onAddToItinerary: (a: Amenity) => void;
   itineraryStops: ItineraryStop[];
+  onDirections: (a: Amenity) => void;
 }
 
-export default function AmenityDrawer({ amenity, onClose, onAddToItinerary, itineraryStops }: AmenityDrawerProps) {
+export default function AmenityDrawer({ amenity, onClose, onAddToItinerary, itineraryStops, onDirections }: AmenityDrawerProps) {
   const cfg = CATEGORY_CONFIG[amenity.category];
   const inItinerary = itineraryStops.some(s => s.amenityId === amenity.id);
-
-  const openDirections = () => {
-    window.open(
-      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(amenity.address)}`,
-      '_blank'
-    );
-  };
 
   return (
     <div className="flex flex-col h-full animate-slide-right">
@@ -207,7 +201,7 @@ export default function AmenityDrawer({ amenity, onClose, onAddToItinerary, itin
           {inItinerary ? 'Added to itinerary' : 'Add to Itinerary'}
         </button>
         <button
-          onClick={openDirections}
+          onClick={() => onDirections(amenity)}
           className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm text-zinc-600 hover:text-zinc-800 hover:bg-zinc-50 border border-zinc-100 transition-colors"
         >
           <Navigation className="w-3.5 h-3.5" />

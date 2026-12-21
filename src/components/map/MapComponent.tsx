@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import type { Amenity, AmenityCategory, NearbyPlace } from '@/types';
 import { CATEGORY_CONFIG } from '@/components/ui/CategoryBadge';
 import { parseNeighborhoods, type Neighborhood } from './neighborhoods';
+import { summarizeRoute, type DirectionsRequest, type DirectionsSummary, type RoutesLibrary } from './directions';
  
 // ─── Map styles ───────────────────────────────────────────────────────────────
 const MAP_STYLES: any[] = [
@@ -144,11 +145,14 @@ interface MapProps {
   onOpenNearbyDrawer?: (place: NearbyPlace) => void;
   onToggleSave?: (amenity: Amenity) => void;
   savedIds?: Set<string>;
+  directionsRequest: DirectionsRequest | null;
+  onDirectionsResult: (result: DirectionsSummary | null, error: string | null) => void;
+  onDirections: (destination: { name: string; address: string }) => void;
 }
  
 export default function MapComponent({
   amenities = [], fitFilteredAmenities = false, center, selectedId, onSelect, onOpenDrawer, onAddToItinerary, onOpenNearbyDrawer,
-  onToggleSave, savedIds,
+  onToggleSave, savedIds, directionsRequest, onDirectionsResult, onDirections,
 }: MapProps) {
   const mapRef             = useRef<HTMLDivElement>(null);
   const mapInstance        = useRef<any>(null);
@@ -176,6 +180,59 @@ export default function MapComponent({
   const [nearbyPlaces,       setNearbyPlaces]       = useState<NearbyPlace[]>([]);
   const [activeNearbyTypes,  setActiveNearbyTypes]  = useState<Set<NearbyType>>(new Set());
   const [loadingNearby,      setLoadingNearby]      = useState<Set<NearbyType>>(new Set());
+
+  useEffect(() => {
+    if (!directionsRequest) return;
+    if (error) {
+      onDirectionsResult(null, 'The map is unavailable. Check the Google Maps configuration and try again.');
+      return;
+    }
+    if (!mapLoaded || !mapInstance.current) return;
+
+    let cancelled = false;
+    const overlays: { setMap(map: object | null): void }[] = [];
+    const loadRoute = async () => {
+      try {
+        const gm = (window as any).google.maps;
+        const { Route }: RoutesLibrary = await gm.importLibrary('routes');
+        const { routes } = await Route.computeRoutes({
+          ...directionsRequest,
+          travelMode: 'DRIVING',
+          fields: ['path', 'legs', 'localizedValues', 'warnings'],
+        });
+        if (cancelled) return;
+        const route = routes?.[0];
+        if (!route?.path?.length) {
+          onDirectionsResult(null, 'No driving route was found. Check the addresses and try again.');
+          return;
+        }
+        const summary = summarizeRoute(route);
+        if (!summary.steps.length) {
+          onDirectionsResult(null, 'Google did not return written directions for this route. Try again.');
+          return;
+        }
+        overlays.push(...route.createPolylines());
+        overlays.push(
+          new gm.Marker({ position: route.path[0], label: 'A', title: 'Route start' }),
+          new gm.Marker({ position: route.path[route.path.length - 1], label: 'B', title: 'Route destination' })
+        );
+        overlays.forEach(overlay => overlay.setMap(mapInstance.current));
+        const bounds = new gm.LatLngBounds();
+        route.path.forEach(point => bounds.extend(point));
+        mapInstance.current.fitBounds(bounds, 60);
+        onDirectionsResult(summary, null);
+      } catch (routeError) {
+        if (cancelled) return;
+        console.error('Unable to calculate Google route:', routeError);
+        onDirectionsResult(null, 'Unable to calculate a route. Check the address and ensure Google Routes API access and billing are enabled.');
+      }
+    };
+    void loadRoute();
+    return () => {
+      cancelled = true;
+      overlays.forEach(overlay => overlay.setMap(null));
+    };
+  }, [directionsRequest, error, mapLoaded, onDirectionsResult]);
  
   // ── fitBounds helper ─────────────────────────────────────────────────────
   const fitToBounds = useCallback((coords: readonly { lat: number; lng: number }[], padding = 60) => {
@@ -629,8 +686,8 @@ export default function MapComponent({
   <div style="display:flex;gap:5px;margin-bottom:5px;">
     <button onclick="window.__mapOpenDrawer && window.__mapOpenDrawer('${amenity.id}')"
       style="flex:1;padding:6px 0;background:#2563eb;color:white;border:none;border-radius:7px;font-size:10px;font-weight:600;cursor:pointer;">View Details</button>
-    <a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(amenity.address)}" target="_blank"
-      style="display:flex;align-items:center;justify-content:center;width:28px;height:26px;background:#f4f4f5;border-radius:7px;font-size:10px;text-decoration:none;color:#52525b;font-weight:600;">Dir</a>
+    <button onclick="window.__mapDirections && window.__mapDirections('${amenity.id}')"
+      style="width:28px;height:26px;background:#f4f4f5;border:0;border-radius:7px;font-size:10px;color:#52525b;font-weight:600;cursor:pointer;">Dir</button>
   </div>
   <button onclick="window.__mapAddToItinerary && window.__mapAddToItinerary('${amenity.id}')"
     style="width:100%;padding:5px 0;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:7px;font-size:10px;font-weight:600;cursor:pointer;">+ Add to Itinerary</button>
@@ -658,8 +715,8 @@ export default function MapComponent({
     <div style="display:flex;gap:5px;margin-bottom:5px;">
       <button onclick="window.__openNearbyDrawer && window.__openNearbyDrawer('${place.id}')"
         style="flex:1;padding:6px 0;background:#2563eb;color:white;border:none;border-radius:7px;font-size:10px;font-weight:600;cursor:pointer;">View Details</button>
-      <a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place.address)}" target="_blank"
-        style="display:flex;align-items:center;justify-content:center;width:28px;height:26px;background:#f4f4f5;border-radius:7px;font-size:13px;text-decoration:none;">🗺️</a>
+      <button onclick="window.__nearbyDirections && window.__nearbyDirections('${place.id}')"
+        style="width:28px;height:26px;background:#f4f4f5;border:0;border-radius:7px;font-size:13px;cursor:pointer;">🗺️</button>
     </div>
     <button onclick="window.__addNearbyToItinerary && window.__addNearbyToItinerary('${place.id}')"
       style="width:100%;padding:5px 0;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:7px;font-size:10px;font-weight:600;cursor:pointer;">+ Add to Itinerary</button>
@@ -675,6 +732,21 @@ export default function MapComponent({
     };
     return () => { delete (window as any).__mapOpenDrawer; };
   }, [amenities, onOpenDrawer]);
+
+  useEffect(() => {
+    (window as any).__mapDirections = (id: string) => {
+      const amenity = amenities.find(a => a.id === id);
+      if (amenity) { onDirections(amenity); infoWindowRef.current?.close(); }
+    };
+    (window as any).__nearbyDirections = (id: string) => {
+      const place = nearbyPlaces.find(p => p.id === id);
+      if (place) { onDirections(place); infoWindowRef.current?.close(); }
+    };
+    return () => {
+      delete (window as any).__mapDirections;
+      delete (window as any).__nearbyDirections;
+    };
+  }, [amenities, nearbyPlaces, onDirections]);
  
   useEffect(() => {
     (window as any).__mapToggleSave = (id: string) => {

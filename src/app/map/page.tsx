@@ -11,6 +11,8 @@ import MapFilters from '@/components/map/MapFilters';
 import AmenityCard from '@/components/ui/AmenityCard';
 import AmenityDrawer from '@/components/map/AmenityDrawer';
 import ItineraryPanel from '@/components/map/ItineraryPanel';
+import DirectionsPanel from '@/components/map/DirectionsPanel';
+import type { DirectionsRequest, DirectionsSummary } from '@/components/map/directions';
 import { useAuth } from '@/context/AuthContext';
 import { savedApi, itineraryApi, historyApi, type SavedItinerary } from '@/lib/auth/api';
 import {
@@ -29,7 +31,7 @@ const MapComponent = dynamic(() => import('@/components/map/MapComponent'), {
   ),
 });
  
-type SidebarMode = 'list' | 'detail' | 'nearby_detail' | 'itinerary' | 'saved' | 'my_itineraries';
+type SidebarMode = 'list' | 'detail' | 'nearby_detail' | 'directions' | 'itinerary' | 'saved' | 'my_itineraries';
 // Sheet snap heights
 const SHEET_COLLAPSED = 52;   // px — just the drag handle + title visible
 const SHEET_HALF      = 0.45; // fraction of viewport
@@ -92,9 +94,10 @@ function SearchInput({ value, onChange, onClear, onFocus, historyVisible, search
 }
  
 // ── Nearby Drawer ─────────────────────────────────────────────
-function NearbyDrawer({ place, onClose, onAddToItinerary, itineraryStops }: {
+function NearbyDrawer({ place, onClose, onAddToItinerary, itineraryStops, onDirections }: {
   place: NearbyPlace; onClose: () => void;
   onAddToItinerary: (a: Amenity) => void; itineraryStops: ItineraryStop[];
+  onDirections: (destination: { name: string; address: string }) => void;
 }) {
   const display = NEARBY_DISPLAY[place.category] ?? { emoji: '\uD83D\uDCCD', label: place.category };
   const inItinerary = itineraryStops.some(s => s.amenityId === place.id);
@@ -128,8 +131,8 @@ function NearbyDrawer({ place, onClose, onAddToItinerary, itineraryStops }: {
         )}
         {place.phone && <a href={`tel:${place.phone}`} className="flex items-center gap-2 text-sm text-zinc-600 hover:text-blue-600"><Phone className="w-3.5 h-3.5" />{place.phone}</a>}
         {place.website && <a href={place.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-600 hover:underline"><Globe className="w-3.5 h-3.5" />Website<ExternalLink className="w-3 h-3" /></a>}
-        <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place.address)}`} target="_blank" rel="noopener noreferrer"
-          className="flex items-center gap-2 text-sm text-blue-600 hover:underline"><Navigation className="w-3.5 h-3.5" />Get Directions</a>
+        <button onClick={() => onDirections(place)}
+          className="flex items-center gap-2 text-sm text-blue-600 hover:underline"><Navigation className="w-3.5 h-3.5" />Get Directions</button>
         <button onClick={() => onAddToItinerary(asAmenity)}
           className={clsx('w-full mt-2 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2',
             inItinerary ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-blue-600 text-white hover:bg-blue-700')}>
@@ -147,6 +150,7 @@ function MapPageContent() {
  
   const searchParams = useSearchParams();
   const requestedAmenityId = searchParams.get('amenity');
+  const requestedDirections = searchParams.get('directions') === '1';
   const [amenities,        setAmenities]        = useState<Amenity[]>([]);
   const [loading,          setLoading]          = useState(true);
   const [activeCategories, setActiveCategories] = useState<Set<AmenityCategory>>(() => {
@@ -164,6 +168,11 @@ function MapPageContent() {
   const [sidebarMode,      setSidebarMode]      = useState<SidebarMode>('list');
   const [detailAmenity,    setDetailAmenity]    = useState<Amenity | null>(null);
   const [detailNearby,     setDetailNearby]     = useState<NearbyPlace | null>(null);
+  const [directionsDestination, setDirectionsDestination] = useState<{ name: string; address: string } | null>(null);
+  const [directionsRequest, setDirectionsRequest] = useState<DirectionsRequest | null>(null);
+  const [directionsResult, setDirectionsResult] = useState<DirectionsSummary | null>(null);
+  const [directionsError, setDirectionsError] = useState<string | null>(null);
+  const [directionsLoading, setDirectionsLoading] = useState(false);
   const [mapCenter,        setMapCenter]        = useState({ lat: 39.7392, lng: -104.9903 });
   const [filtersOpen,      setFiltersOpen]      = useState(false);
   const [sheetSnap,        setSheetSnap]        = useState<'collapsed'|'half'|'full'>('collapsed');
@@ -204,11 +213,16 @@ function MapPageContent() {
         setActiveCategories(new Set([requestedAmenity.category]));
         setSelectedId(requestedAmenity.id);
         setDetailAmenity(requestedAmenity);
-        setSidebarMode('detail');
+        if (requestedDirections) {
+          setDirectionsDestination(requestedAmenity);
+          setSidebarMode('directions');
+        } else {
+          setSidebarMode('detail');
+        }
         snapSheet('half');
       }
     });
-  }, [requestedAmenityId, snapSheet]);
+  }, [requestedAmenityId, requestedDirections, snapSheet]);
  
   // Load saved items
   useEffect(() => {
@@ -294,6 +308,33 @@ function MapPageContent() {
     setItineraryStops(prev => prev.find(s => s.amenityId === amenity.id) ? prev : [...prev, { amenityId: amenity.id, amenity }]);
     setSidebarMode('itinerary'); snapSheet('half');
   }, []);
+
+  const openDirections = useCallback((destination: { name: string; address: string }) => {
+    setDirectionsRequest(null);
+    setDirectionsResult(null);
+    setDirectionsError(null);
+    setDirectionsLoading(false);
+    setDirectionsDestination(destination);
+    setSidebarMode('directions');
+    snapSheet('half');
+  }, [snapSheet]);
+
+  const requestDirections = useCallback((request: DirectionsRequest) => {
+    setDirectionsResult(null);
+    setDirectionsError(null);
+    setDirectionsLoading(true);
+    setDirectionsRequest(request);
+  }, []);
+
+  const receiveDirections = useCallback((result: DirectionsSummary | null, error: string | null) => {
+    setDirectionsResult(result);
+    setDirectionsError(error);
+    setDirectionsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (sidebarMode !== 'directions') setDirectionsRequest(null);
+  }, [sidebarMode]);
  
   const backToList = useCallback(() => {
     setSidebarMode('list'); setDetailAmenity(null); setDetailNearby(null); setSelectedId(null);
@@ -374,6 +415,7 @@ function MapPageContent() {
     if (sidebarMode === 'my_itineraries') return 'My Itineraries';
     if (sidebarMode === 'detail')         return detailAmenity?.name ?? 'Details';
     if (sidebarMode === 'nearby_detail')  return detailNearby?.name ?? 'Details';
+    if (sidebarMode === 'directions')     return 'Driving directions';
     if (sidebarMode === 'itinerary')      return 'Plan Your Visit';
     return '';
   };
@@ -544,7 +586,8 @@ function MapPageContent() {
  
   const DetailPanel = detailAmenity && (
     <div className="flex flex-col h-full">
-      <AmenityDrawer amenity={detailAmenity} onClose={backToList} onAddToItinerary={addToItinerary} itineraryStops={itineraryStops} />
+      <AmenityDrawer amenity={detailAmenity} onClose={backToList} onAddToItinerary={addToItinerary}
+        itineraryStops={itineraryStops} onDirections={openDirections} />
       {user && (
         <div className="px-4 pb-3 shrink-0 border-t border-zinc-100 pt-3">
           <button onClick={() => toggleSave(detailAmenity)}
@@ -583,7 +626,13 @@ function MapPageContent() {
       {isListMode && ListPanel}
       {sidebarMode === 'detail' && DetailPanel}
       {sidebarMode === 'nearby_detail' && detailNearby && (
-        <NearbyDrawer place={detailNearby} onClose={backToList} onAddToItinerary={addToItinerary} itineraryStops={itineraryStops} />
+        <NearbyDrawer place={detailNearby} onClose={backToList} onAddToItinerary={addToItinerary}
+          itineraryStops={itineraryStops} onDirections={openDirections} />
+      )}
+      {sidebarMode === 'directions' && directionsDestination && (
+        <DirectionsPanel key={`${directionsDestination.name}:${directionsDestination.address}`}
+          destination={directionsDestination} loading={directionsLoading} result={directionsResult}
+          error={directionsError} onRequest={requestDirections} onClose={backToList} />
       )}
       {sidebarMode === 'itinerary' && ItineraryPanelEl}
     </>
@@ -616,6 +665,9 @@ function MapPageContent() {
             onOpenNearbyDrawer={handleOpenNearbyDrawer}
             onToggleSave={user ? toggleSave : undefined}
             savedIds={savedIds}
+            directionsRequest={directionsRequest}
+            onDirectionsResult={receiveDirections}
+            onDirections={openDirections}
           />
         </div>
       </div>
