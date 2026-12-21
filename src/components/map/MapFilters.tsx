@@ -8,12 +8,14 @@ interface MapFiltersProps {
   active: Set<AmenityCategory>;
   onChange: (cats: Set<AmenityCategory>) => void;
   counts: Record<AmenityCategory, number>;
+  chabadOnly: boolean;
+  onClearChabad: () => void;
 }
 
-export default function MapFilters({ active, onChange, counts }: MapFiltersProps) {
+export default function MapFilters({ active, onChange, counts, chabadOnly, onClearChabad }: MapFiltersProps) {
   const available = (ALL_CATEGORIES ?? []).filter(c => counts[c] > 0);
   // allOn = every available category is active
-  const allOn = available.every(c => active.has(c));
+  const allOn = !chabadOnly && available.every(c => active.has(c));
   const noneOn = active.size === 0;
 
   const toggle = (cat: AmenityCategory) => {
@@ -25,7 +27,7 @@ export default function MapFilters({ active, onChange, counts }: MapFiltersProps
   return (
     <div className="px-3 py-2.5 border-b border-zinc-100 flex flex-wrap gap-1.5">
       <button
-        onClick={() => onChange(allOn ? new Set<AmenityCategory>() : new Set(available))}
+        onClick={() => { onClearChabad(); onChange(allOn ? new Set<AmenityCategory>() : new Set(available)); }}
         className={clsx(
           'px-2.5 py-1 rounded-full text-xs font-medium border transition-all',
           allOn

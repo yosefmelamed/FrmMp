@@ -5,7 +5,7 @@ import Link from 'next/link';
  
 export const metadata = { title: 'Resources — Jewish Denver' };
  
-const RES_CATS = ['All', 'Certification', 'Community', 'Education', 'News', 'Guides'];
+const RES_CATS = ['All', 'Chabad', 'Certification', 'Community', 'Education', 'News', 'Guides'];
  
 export default async function ResourcesPage({
   searchParams,
@@ -33,7 +33,7 @@ export default async function ResourcesPage({
     : institutions;
  
   const availableCats = RES_CATS.filter(
-    c => c === 'All' || resources.some(r => r.category === c)
+    c => c === 'All' || c === 'Chabad' || resources.some(r => r.category === c)
   );
  
   return (
@@ -56,19 +56,11 @@ export default async function ResourcesPage({
  
           {/* ── Left: Online Resources + Schools ── */}
           <div className="lg:col-span-2 space-y-10">
- 
-            {/* Online Resources */}
-            <section>
-              <div className="flex items-center gap-2 mb-4">
-                <Globe className="w-4 h-4 text-blue-500" />
-                <h2 className="text-lg font-bold text-zinc-900">Online Resources</h2>
-              </div>
- 
-              {/* Category filter */}
-              <div className="flex flex-wrap gap-1.5 mb-5">
+            <nav aria-label="Resource categories" className="flex flex-wrap gap-1.5">
                 {availableCats.map(c => (
                   <Link key={c}
                     href={c === 'All' ? '/resources' : `/resources?category=${encodeURIComponent(c)}`}
+                    aria-current={activeCat === c ? 'page' : undefined}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
                       activeCat === c
                         ? 'bg-blue-600 text-white border-blue-600'
@@ -77,8 +69,14 @@ export default async function ResourcesPage({
                     {c}
                   </Link>
                 ))}
+            </nav>
+
+            {/* Online Resources */}
+            {activeCat !== 'Chabad' && <section>
+              <div className="flex items-center gap-2 mb-4">
+                <Globe className="w-4 h-4 text-blue-500" />
+                <h2 className="text-lg font-bold text-zinc-900">Online Resources</h2>
               </div>
- 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {filteredRes.map(r => (
                   <a key={r.id} href={r.url || '#'} target="_blank" rel="noopener noreferrer"
@@ -98,21 +96,27 @@ export default async function ResourcesPage({
                   </a>
                 ))}
               </div>
-            </section>
+            </section>}
 
-            <section>
+            {(activeCat === 'All' || activeCat === 'Community' || activeCat === 'Chabad') && <section>
               <div className="flex items-center gap-2 mb-4">
                 <MapPin className="w-4 h-4 text-violet-500" />
                 <h2 className="text-lg font-bold text-zinc-900">Chabad in Colorado</h2>
               </div>
               <p className="text-xs text-zinc-500 mb-4">
-                Explore our <Link href="/chabad" className="text-blue-600 hover:text-blue-700">Chabad locations</Link>.
-                Listings may be incomplete or out of date; for more locations, visit the{' '}
+                Listings may be incomplete or out of date; addresses have not been independently verified and
+                map pins are approximate. Confirm details before visiting. Based on the{' '}
+                <a href="https://claude.ai/artifact/P3Z9VkhjcLsAaaB7vrJazK#2e8ff9e7-5338"
+                  target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700">shared list</a>.
+                For more locations, visit the{' '}
                 <a href="https://www.chabad.org/jewish-centers/state/Colorado" target="_blank" rel="noopener noreferrer"
                   className="text-blue-600 hover:text-blue-700">
                   Colorado Chabad directory
                 </a>.
               </p>
+              <Link href="/map?filter=chabad" className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 mb-4">
+                <MapPin className="w-3 h-3" /> View all Chabad locations on the map
+              </Link>
               <div className="space-y-3">
                 {chabadLocations.map(a => (
                   <div key={a.id} className="card p-4">
@@ -138,10 +142,14 @@ export default async function ResourcesPage({
                   </div>
                 ))}
               </div>
-            </section>
+              <p className="text-xs text-zinc-500 mt-4">
+                Chabad of Golden and Chabad of Steamboat Springs have no address in the shared list.
+                The Colorado Springs listing has conflicting addresses. These are not pinned on the map.
+              </p>
+            </section>}
  
             {/* Schools & Centers */}
-            <section id="institutions">
+            {activeCat !== 'Chabad' && <section id="institutions">
               <div className="flex items-center gap-2 mb-4">
                 <BookOpen className="w-4 h-4 text-violet-500" />
                 <h2 className="text-lg font-bold text-zinc-900">
@@ -188,10 +196,10 @@ export default async function ResourcesPage({
                   </div>
                 ))}
               </div>
-            </section>
+            </section>}
  
             {/* Community Organizations */}
-            <section>
+            {activeCat !== 'Chabad' && <section>
               <div className="flex items-center gap-2 mb-4">
                 <Heart className="w-4 h-4 text-red-400" />
                 <h2 className="text-lg font-bold text-zinc-900">Community Organizations</h2>
@@ -218,11 +226,11 @@ export default async function ResourcesPage({
                   </a>
                 ))}
               </div>
-            </section>
+            </section>}
           </div>
  
           {/* ── Right: Events sidebar ── */}
-          <div className="space-y-4">
+          {activeCat !== 'Chabad' && <div className="space-y-4">
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <Calendar className="w-4 h-4 text-amber-500" />
@@ -297,7 +305,7 @@ export default async function ResourcesPage({
                 MyZmanim.com
               </a>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

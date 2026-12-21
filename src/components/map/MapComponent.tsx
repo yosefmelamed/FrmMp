@@ -135,6 +135,7 @@ function buildNearbyMarkerSvg(type: NearbyType): string {
 // ─── Component interface ──────────────────────────────────────────────────────
 interface MapProps {
   amenities: Amenity[];
+  fitFilteredAmenities?: boolean;
   center: { lat: number; lng: number };
   selectedId?: string | null;
   onSelect: (amenity: Amenity | null) => void;
@@ -146,7 +147,7 @@ interface MapProps {
 }
  
 export default function MapComponent({
-  amenities = [], center, selectedId, onSelect, onOpenDrawer, onAddToItinerary, onOpenNearbyDrawer,
+  amenities = [], fitFilteredAmenities = false, center, selectedId, onSelect, onOpenDrawer, onAddToItinerary, onOpenNearbyDrawer,
   onToggleSave, savedIds,
 }: MapProps) {
   const mapRef             = useRef<HTMLDivElement>(null);
@@ -186,6 +187,16 @@ export default function MapComponent({
       padding
     );
   }, []);
+
+  useEffect(() => {
+    if (!mapLoaded || !fitFilteredAmenities || amenities.length === 0 || !mapInstance.current) return;
+    if (amenities.length === 1) {
+      mapInstance.current.panTo({ lat: amenities[0].lat, lng: amenities[0].lng });
+      mapInstance.current.setZoom(15);
+    } else {
+      fitToBounds(amenities.map(({ lat, lng }) => ({ lat, lng })));
+    }
+  }, [amenities, fitFilteredAmenities, fitToBounds, mapLoaded]);
  
   const fitToEruv      = useCallback((k: EruvKey)      => fitToBounds(ERUV_BOUNDARIES[k].coords),      [fitToBounds]);
   const fitToCommunity = useCallback((k: CommunityKey) => {

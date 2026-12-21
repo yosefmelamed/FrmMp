@@ -10,7 +10,7 @@ A full-featured community hub for NYC's Jewish community, built with Next.js 14,
 - **Synagogues Directory** — filterable by denomination with detailed info
 - **Kosher Food Guide** — restaurants, groceries, bakeries, butchers with certification info
 - **Resources Page** — events calendar, online resources, schools & community orgs
-- **Colorado Chabad Locations** — a shared-list-based directory and approximate map pins
+- **Colorado Chabad Locations** — filterable on Resources and the map, with approximate map pins
 
 ## Mock / Real API Toggle
 

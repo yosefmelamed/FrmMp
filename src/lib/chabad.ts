@@ -37,7 +37,8 @@ export function isChabadLocation(amenity: Amenity): boolean {
     amenity.denomination?.toLowerCase().includes('chabad') ||
     amenity.name.toLowerCase().includes('chabad') ||
     amenity.tags?.some(tag => tag.toLowerCase() === 'chabad') ||
-    CHABAD_LOCATIONS.some(location => normalizedAddress(location.address) === normalizedAddress(amenity.address))
+    ((amenity.category === 'synagogue' || amenity.category === 'jewish_center') &&
+      CHABAD_LOCATIONS.some(location => normalizedAddress(location.address) === normalizedAddress(amenity.address)))
   );
 }
 

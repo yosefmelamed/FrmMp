@@ -18,6 +18,7 @@ test('merges locations without duplicating an existing address or name', () => {
   assert.equal(merged.filter(a => a.name === 'Chabad of Broomfield').length, 1);
   assert.equal(isChabadLocation(existing[0]), true);
   assert.equal(isChabadLocation({ name: 'Unrelated', address: 'Another address' }), false);
+  assert.equal(isChabadLocation({ name: 'Mikvah', category: 'mikveh', address: existing[0].address }), false);
 });
 
 test('respects category filters and includes unique Colorado map coordinates', () => {

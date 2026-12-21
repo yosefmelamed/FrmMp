@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import type { Amenity, AmenityCategory, ItineraryStop, NearbyPlace } from '@/types';
 import { getAmenities, getMapCenter } from '@/lib/api';
+import { isChabadLocation } from '@/lib/chabad';
 import { ALL_CATEGORIES, CATEGORY_CONFIG } from '@/components/ui/CategoryBadge';
 import MapFilters from '@/components/map/MapFilters';
 import AmenityCard from '@/components/ui/AmenityCard';
@@ -155,6 +156,7 @@ function MapPageContent() {
     }
     return new Set(ALL_CATEGORIES ?? []);
   });
+  const [chabadOnly, setChabadOnly] = useState(() => searchParams.get('filter') === 'chabad');
   const [selectedId,       setSelectedId]       = useState<string | null>(null);
   const [search,           setSearch]           = useState('');
   const [debouncedSearch,  setDebouncedSearch]  = useState('');
@@ -252,10 +254,12 @@ function MapPageContent() {
     amenities.forEach(a => { if (a.category) counts[a.category] = (counts[a.category] ?? 0) + 1; });
     return counts;
   }, [amenities]);
+  const chabadCount = useMemo(() => amenities.filter(isChabadLocation).length, [amenities]);
  
   const filtered = useMemo(() => {
     return amenities.filter(a => {
       if (!activeCategories.has(a.category)) return false;
+      if (chabadOnly && !isChabadLocation(a)) return false;
       if (debouncedSearch) {
         const q = debouncedSearch.toLowerCase();
         return a.name.toLowerCase().includes(q) || a.address.toLowerCase().includes(q) ||
@@ -263,7 +267,7 @@ function MapPageContent() {
       }
       return true;
     });
-  }, [amenities, activeCategories, debouncedSearch]);
+  }, [amenities, activeCategories, chabadOnly, debouncedSearch]);
  
   const savedAmenities = useMemo(() => amenities.filter(a => savedIds.has(a.id)), [amenities, savedIds]);
  
@@ -294,6 +298,16 @@ function MapPageContent() {
   const backToList = useCallback(() => {
     setSidebarMode('list'); setDetailAmenity(null); setDetailNearby(null); setSelectedId(null);
   }, []);
+
+  const toggleChabad = () => {
+    if (!chabadOnly) {
+      setActiveCategories(new Set(ALL_CATEGORIES));
+      setSidebarMode('list');
+      setSelectedId(null);
+      snapSheet('half');
+    }
+    setChabadOnly(!chabadOnly);
+  };
  
   const toggleSave = useCallback(async (amenity: Amenity) => {
     if (!token) return;
@@ -390,8 +404,8 @@ function MapPageContent() {
               filtersOpen ? 'bg-blue-50 text-blue-600 font-medium' : 'text-zinc-400 hover:text-zinc-600 hover:bg-zinc-50')}>
             <SlidersHorizontal className="w-3.5 h-3.5" /> Filters
             <span className={clsx('ml-auto text-[10px] font-semibold rounded-full px-1.5 py-0.5',
-              activeCategories.size < (ALL_CATEGORIES?.length ?? 0) ? 'bg-blue-100 text-blue-600' : 'bg-zinc-100 text-zinc-400')}>
-              {activeCategories.size}/{ALL_CATEGORIES?.length ?? 0}
+              chabadOnly || activeCategories.size < (ALL_CATEGORIES?.length ?? 0) ? 'bg-blue-100 text-blue-600' : 'bg-zinc-100 text-zinc-400')}>
+              {chabadOnly ? 'Chabad' : `${activeCategories.size}/${ALL_CATEGORIES?.length ?? 0}`}
             </span>
           </button>
           {user && (
@@ -410,9 +424,15 @@ function MapPageContent() {
             </button>
           )}
         </div>
+        <button onClick={toggleChabad} aria-pressed={chabadOnly}
+          className={clsx('mt-2 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
+            chabadOnly ? 'bg-blue-50 text-blue-600 border-blue-200' : 'text-zinc-500 border-zinc-200 hover:border-zinc-300')}>
+          Chabad <span className="text-[10px]">{chabadCount}</span>
+        </button>
       </div>
  
-      {filtersOpen && <MapFilters active={activeCategories} onChange={(cats) => setActiveCategories(new Set(cats))} counts={categoryCounts} />}
+      {filtersOpen && <MapFilters active={activeCategories} onChange={(cats) => setActiveCategories(new Set(cats))}
+        counts={categoryCounts} chabadOnly={chabadOnly} onClearChabad={() => setChabadOnly(false)} />}
  
       <div className="px-4 py-1.5 flex items-center justify-between border-b border-zinc-50">
         <span className="text-xs text-zinc-400">
@@ -580,11 +600,14 @@ function MapPageContent() {
       <div className="flex-1 relative flex flex-col">
         {/* Filter chips — sticky bar above the map, not overlapping */}
         <div className="bg-white/95 backdrop-blur-sm border-b border-zinc-100 shadow-sm z-20 shrink-0">
-          <FilterChips activeCategories={activeCategories} onChange={cats => setActiveCategories(new Set(cats))} counts={categoryCounts} />
+          <FilterChips activeCategories={activeCategories} onChange={cats => setActiveCategories(new Set(cats))}
+            counts={categoryCounts} chabadOnly={chabadOnly} chabadCount={chabadCount}
+            onToggleChabad={toggleChabad} onClearChabad={() => setChabadOnly(false)} />
         </div>
         <div className="flex-1 relative">
           <MapComponent
             amenities={filtered}
+            fitFilteredAmenities={chabadOnly}
             center={mapCenter}
             selectedId={selectedId}
             onSelect={handleSelect}
@@ -685,14 +708,18 @@ export default function MapPage() {
 }
  
 // ── Filter chips (floating above map) ────────────────────────
-function FilterChips({ activeCategories, onChange, counts }: {
+function FilterChips({ activeCategories, onChange, counts, chabadOnly, chabadCount, onToggleChabad, onClearChabad }: {
   activeCategories: Set<AmenityCategory>;
   onChange: (cats: Set<AmenityCategory>) => void;
   counts: Record<AmenityCategory, number>;
+  chabadOnly: boolean;
+  chabadCount: number;
+  onToggleChabad: () => void;
+  onClearChabad: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const available = (ALL_CATEGORIES ?? []).filter(c => counts[c] > 0);
-  const allOn = available.every(c => activeCategories.has(c));
+  const allOn = !chabadOnly && available.every(c => activeCategories.has(c));
   const MOBILE_LIMIT = 4;
   const visibleCats = expanded ? available : available.slice(0, MOBILE_LIMIT);
   const hiddenCount = available.length - MOBILE_LIMIT;
@@ -706,10 +733,16 @@ function FilterChips({ activeCategories, onChange, counts }: {
   return (
     <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto scrollbar-hide">
       {/* All toggle */}
-      <button onClick={() => onChange(allOn ? new Set<AmenityCategory>() : new Set(available))}
+      <button onClick={() => { onClearChabad(); onChange(allOn ? new Set<AmenityCategory>() : new Set(available)); }}
         className={clsx('px-3 py-1.5 rounded-full text-xs font-semibold border transition-all whitespace-nowrap shrink-0',
           allOn ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-zinc-400')}>
         All
+      </button>
+
+      <button onClick={onToggleChabad} aria-pressed={chabadOnly}
+        className={clsx('px-3 py-1.5 rounded-full text-xs font-semibold border transition-all whitespace-nowrap shrink-0',
+          chabadOnly ? 'bg-blue-50 text-blue-600 border-blue-200' : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-zinc-400')}>
+        Chabad <span className="text-[10px]">{chabadCount}</span>
       </button>
  
       {/* Desktop: show all chips */}

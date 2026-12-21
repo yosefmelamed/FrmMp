@@ -12,7 +12,6 @@ const NAV_LINKS = [
   { href: '/synagogues', label: 'Synagogues' },
   { href: '/kosher',     label: 'Kosher Food' },
   { href: '/resources',  label: 'Resources' },
-  { href: '/chabad',     label: 'Chabad' },
 ];
 
 export default function Navbar() {
@@ -53,7 +52,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden lg:flex items-center gap-0.5 flex-1">
+        <nav className="hidden md:flex items-center gap-0.5 flex-1">
           {NAV_LINKS.map(({ href, label }) => {
             const active = pathname.startsWith(href);
             return (
@@ -68,7 +67,7 @@ export default function Navbar() {
         </nav>
 
         {/* Desktop right side */}
-        <div className="hidden lg:flex items-center gap-2 ml-auto">
+        <div className="hidden md:flex items-center gap-2 ml-auto">
           <Link href="/map"
             className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
             <MapPin className="w-3.5 h-3.5" /> Explore Map
@@ -129,7 +128,7 @@ export default function Navbar() {
         </div>
 
         {/* Mobile menu button */}
-        <button className="lg:hidden ml-auto p-1.5 text-zinc-400 hover:text-zinc-600 rounded-md"
+        <button className="md:hidden ml-auto p-1.5 text-zinc-400 hover:text-zinc-600 rounded-md"
           onClick={() => setMobileOpen(!mobileOpen)}>
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -137,7 +136,7 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-zinc-100 bg-white px-4 py-2 space-y-0.5">
+        <div className="md:hidden border-t border-zinc-100 bg-white px-4 py-2 space-y-0.5">
           {[{ href: '/', label: 'Home' }, ...NAV_LINKS].map(({ href, label }) => {
             const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
             return (
