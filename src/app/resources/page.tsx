@@ -1,4 +1,4 @@
-import { getKosherResources, getEvents, getAmenities } from '@/lib/api';
+import { getKosherResources, getEvents, getAmenities, getSynagogues } from '@/lib/api';
 import { ExternalLink, Calendar, Clock, MapPin, BookOpen, Heart, Globe, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
  
@@ -11,14 +11,16 @@ export default async function ResourcesPage({
 }: {
   searchParams: { category?: string };
 }) {
-  const [resources, events, institutions] = await Promise.all([
+  const [resources, events, institutions, synagogues] = await Promise.all([
     getKosherResources(),
     getEvents(),
     getAmenities(['jewish_center', 'jewish_school']),
+    getSynagogues(),
   ]);
  
   const activeCat = searchParams.category || 'All';
   const filteredRes = activeCat === 'All' ? resources : resources.filter(r => r.category === activeCat);
+  const chabadSynagogues = synagogues.filter(a => a.denomination?.toLowerCase().includes('chabad'));
  
   // Filter institutions by category param — Education = schools, Community = centers
   const filteredInstitutions = activeCat === 'Education'
@@ -91,6 +93,45 @@ export default async function ResourcesPage({
                       <ExternalLink className="w-3.5 h-3.5 text-zinc-300 group-hover:text-blue-400 shrink-0 transition-colors" />
                     </div>
                   </a>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <div className="flex items-center gap-2 mb-4">
+                <MapPin className="w-4 h-4 text-violet-500" />
+                <h2 className="text-lg font-bold text-zinc-900">Chabad in Colorado</h2>
+              </div>
+              <p className="text-xs text-zinc-500 mb-4">
+                Our map currently has limited Chabad listings. For more locations, visit the{' '}
+                <a href="https://www.chabad.org/jewish-centers/state/Colorado" target="_blank" rel="noopener noreferrer"
+                  className="text-blue-600 hover:text-blue-700">
+                  Colorado Chabad directory
+                </a>.
+              </p>
+              <div className="space-y-3">
+                {chabadSynagogues.map(a => (
+                  <div key={a.id} className="card p-4">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <h3 className="font-semibold text-zinc-900 text-sm">{a.name}</h3>
+                      <div className="flex items-center gap-2">
+                        {a.website && (
+                          <a href={a.website} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium">
+                            Website <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                        <Link href="/map?filter=synagogue"
+                          className="flex items-center gap-1 text-xs text-zinc-400 hover:text-blue-600 transition-colors">
+                          <MapPin className="w-3 h-3" /> Map
+                        </Link>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 mt-2 text-xs text-zinc-400">
+                      <MapPin className="w-3 h-3" />
+                      <span>{a.address}</span>
+                    </div>
+                  </div>
                 ))}
               </div>
             </section>
